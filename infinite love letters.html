@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix Wisdom Terminal</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --mx: 50vw;
+  --my: 50vh;
+  --green: #00ff8a;
+  --green-soft: #8dffbd;
+  --cyan: #31f7ff;
+  --amber: #ffd166;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #020503;
+  color: var(--green-soft);
+  font-family: Consolas, "Courier New", monospace;
+}
+
+body {
+  cursor: default;
+}
+
+#rain {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: none;
+  background: #000;
+  z-index: 0;
+}
+
+#field {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.quote {
+  position: absolute;
+  width: min(34vw, 390px);
+  min-width: 220px;
+  padding: 4px 0;
+  color: rgba(77, 255, 154, 0.28);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  text-shadow: 0 0 8px rgba(0, 255, 126, 0.45);
+  transform-origin: 0 50%;
+  transition:
+    opacity 150ms ease,
+    color 150ms ease,
+    text-shadow 150ms ease,
+    filter 150ms ease;
+  will-change: transform, opacity;
+  pointer-events: auto;
+}
+
+.quote:hover,
+.quote.hot {
+  color: #e7fff0;
+  opacity: 1;
+  text-shadow:
+    0 0 8px rgba(0, 255, 138, 1),
+    0 0 18px rgba(49, 247, 255, 0.75),
+    0 0 36px rgba(0, 255, 138, 0.5);
+}
+
+.quote.hot {
+  filter: brightness(1.25);
+}
+
+.quote.glitch {
+  animation: glitch 130ms steps(2, end) 2;
+}
+
+#lens {
+  position: fixed;
+  left: var(--mx);
+  top: var(--my);
+  width: clamp(190px, 24vw, 310px);
+  height: clamp(190px, 24vw, 310px);
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+  display: none;
+}
+
+#lens::before,
+#lens::after {
+  content: none;
+}
+
+#spotlight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  display: none;
+  background: transparent;
+}
+
+#scanlines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 7;
+  display: none;
+  background: transparent;
+  opacity: 0;
+}
+
+#hud {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  z-index: 8;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.brand {
+  color: #baffd1;
+  font-size: clamp(14px, 1.6vw, 21px);
+  text-transform: uppercase;
+  letter-spacing: 0;
+  text-shadow: 0 0 18px rgba(0, 255, 138, 0.95);
+}
+
+.status {
+  color: rgba(206, 255, 223, 0.72);
+  font-size: clamp(11px, 1.1vw, 13px);
+  text-align: right;
+}
+
+#popup {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(18px, 4vh, 38px);
+  width: min(780px, calc(100vw - 28px));
+  transform: translate(-50%, 18px);
+  z-index: 9;
+  padding: clamp(15px, 2.8vw, 24px);
+  border: 1px solid rgba(186, 255, 210, 0.22);
+  border-radius: 8px;
+  background:
+    linear-gradient(135deg, rgba(2, 26, 13, 0.78), rgba(0, 0, 0, 0.54)),
+    rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 18px 60px rgba(0, 0, 0, 0.65),
+    inset 0 0 34px rgba(0, 255, 138, 0.07);
+  backdrop-filter: blur(18px) saturate(150%);
+  color: #f2fff6;
+  font-size: clamp(17px, 2.4vw, 25px);
+  line-height: 1.55;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+  text-shadow: 0 0 18px rgba(0, 255, 138, 0.7);
+}
+
+#popup.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+#audioPanel {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(141, 255, 189, 0.24);
+  border-radius: 8px;
+  background: rgba(1, 16, 8, 0.72);
+  color: rgba(221, 255, 232, 0.82);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48);
+}
+
+#audioToggle {
+  width: 38px;
+  height: 34px;
+  border: 1px solid rgba(0, 255, 138, 0.55);
+  border-radius: 7px;
+  background: rgba(0, 255, 138, 0.1);
+  color: #dffff0;
+  cursor: pointer;
+  font: 700 15px Consolas, monospace;
+  box-shadow: inset 0 0 16px rgba(0, 255, 138, 0.08);
+}
+
+#audioToggle:hover {
+  background: rgba(0, 255, 138, 0.18);
+}
+
+#audioHint {
+  max-width: min(270px, 54vw);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@keyframes glitch {
+  0% { transform: translate(var(--tx), var(--ty)) scale(var(--scale)) skewX(0deg); }
+  25% { transform: translate(calc(var(--tx) - 3px), calc(var(--ty) + 1px)) scale(var(--scale)) skewX(4deg); }
+  50% { transform: translate(calc(var(--tx) + 3px), calc(var(--ty) - 1px)) scale(var(--scale)) skewX(-3deg); }
+  75% { transform: translate(calc(var(--tx) - 1px), calc(var(--ty) + 2px)) scale(var(--scale)) skewX(2deg); }
+  100% { transform: translate(var(--tx), var(--ty)) scale(var(--scale)) skewX(0deg); }
+}
+
+@media (max-width: 640px) {
+  .quote {
+    width: 260px;
+    min-width: 190px;
+    font-size: 11px;
+  }
+
+  #hud {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    align-items: flex-start;
+  }
+
+  .status {
+    max-width: 145px;
+  }
+
+  #audioPanel {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  #popup {
+    bottom: 74px;
+  }
+}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<main id="field" aria-label="Floating life lesson shayari matrix"></main>
+<div id="spotlight"></div>
+<div id="lens" aria-hidden="true"></div>
+<div id="scanlines"></div>
+<header id="hud">
+  <div class="brand">Matrix Wisdom Terminal</div>
+  <div class="status">Move cursor to decode shayari<br>Hover a quote to read clearly</div>
+</header>
+<section id="popup" aria-live="polite"></section>
+<div id="audioPanel">
+  <button id="audioToggle" type="button" aria-label="Toggle ambient audio">♪</button>
+  <div id="audioHint">Place <strong>ambient-cyber.mp3</strong> beside this HTML, then click the note button.</div>
+</div>
+<audio id="bgAudio" loop preload="auto">
+  <source src="ambient-cyber.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("rain");
+  const ctx = canvas.getContext("2d");
+  const field = document.getElementById("field");
+  const popup = document.getElementById("popup");
+  const audio = document.getElementById("bgAudio");
+  const audioToggle = document.getElementById("audioToggle");
+  const audioHint = document.getElementById("audioHint");
+
+  const starts = [
+    "I"
+  ];
+
+  const middles = [
+    "love you my","miss you my","want you my" ,"want to be with you my"
+  ];
+
+  const ends = [
+    "Darling ❤️.","Cutie Pie ❤️.","Sweetheart 💕.","Baby Love 💖.","Angel 😘.","Sunshine ☀️❤️.","Princess 👑💕.","Darling 💞.","Honey Bunny 🐰❤️.","Lovebug 🥰.",
+    "Beautiful Soul 💖✨.","Moonlight 🌙❤️.","Sweet Pea 🌸💕.","Heartbeat ❤️💓.","Precious 💎❤️.","Cuddle Bug 🤗💕.","Dream Girl 💖.","Sugarplum 🍬❤️.",
+    "Little Star ⭐💕.","Beloved ❤️.","Cherry Blossom 🌸💖.","Treasure 💎💕.","Cupcake 🧁❤️.","Rose 🌹💕.","Butterfly 🦋❤️.","Happiness 😊💖.","Snuggle Bear 🧸💕.",
+    "Lovely Dove 🕊️❤️.","Starlight ✨💕.","Sweet Angel 😇❤️.","Baby Doll 💖.","Pumpkin 🎃💕.","Lucky Charm 🍀❤️.","Fairy 🧚‍♀️💕.","Lovebird 🐦❤️.","Gorgeous One 😘💖.",
+    "Teddy Bear 🧸❤️.","Sweet Cookie 🍪💕.","Queen 👑❤️.","Soulmate 💞.","Peach 🍑💕.","Jellybean 🍬❤️.","Pretty Girl 💖✨.","Sunshine Kiss 😘☀️.","Little Flower 🌼💕.",
+    "Diamond 💎❤️.","Sweet Melody 🎶💕.","Bunny 🐰❤️.","Sweet Rose 🌹💖.","Golden Heart 💛❤️.","Lovely Moon 🌙💕.","Sweet Candy 🍭❤️.","Dream Angel 😇💖.",
+    "Charming Princess 👑💕.","Honey Bee 🐝❤️.","Little Dove 🕊️💕.","Heartthrob ❤️🔥.","Sweet Treasure 💎💖.","Twinkle Star ⭐❤️.","Lovely Angel 😘💕.","Marshmallow ☁️❤️.",
+    "Sweet Blossom 🌸💖.","Forever Love 💞❤️.","Baby Queen 👑💖.","Precious Pearl 🦪💕.","Cutest Smile 😊❤️.","Sweet Sparkle ✨💖.","Lovely Butterfly 🦋💕.",
+    "Dreamy Eyes 👀❤️.","Honey Pie 🥧💕.","Sweet Pumpkin 🎃❤️.","Rose Petal 🌹💖.","Magic Girl ✨💕.","Sweet Gem 💎❤️.","Lovely Heart ❤️💕.","Sweet Cherry 🍒💖.",
+    "Angel Face 😇❤️.","Sweet Dove 🕊️💞.","Beautiful Dream 🌙❤️.","Moonbeam 🌙✨.","Sweet Snuggle 🤗💕.","Fairy Tale 🧚‍♀️❤️.","Heart's Desire ❤️🔥.","Sweet Joy 😊💖.",
+    "Lovely Princess 👑💕.","Golden Sunshine ☀️❤️.","Sweet Bunny 🐰💖.","Precious Angel 😇💕.","Baby Star ⭐❤️.","Sweet Miracle ✨💖.","Lovely Cupcake 🧁💕.",
+    "Dream Princess 👑❤️.","Sweet Jewel 💎💞.","Forever Sweetheart ❤️💕.","Endless Love ♾️❤️.","Beautiful Angel 😘💖.","Sweet Heaven ☁️❤️.","Cutie Forever 💞❤️.",
+  ];
+
+  const handmade = [
+    "Cutie, you make every moment brighter.",
+  "Sweetheart, your smile is my favorite sight.",
+  "Baby, my heart feels complete with you.",
+  "Cutie, you are my daily happiness.",
+  "Sweetheart, your voice calms my soul.",
+  "Baby, I cherish every second with you.",
+  "Cutie, you make ordinary days magical.",
+  "Sweetheart, you are my sweetest dream.",
+  "Baby, I fall for you every day.",
+  "Cutie, your laughter is my melody.",
+  "Sweetheart, you are my safe place.",
+  "Baby, your love means everything to me.",
+  "Cutie, you light up my world.",
+  "Sweetheart, I adore your beautiful heart.",
+  "Baby, you are my greatest blessing.",
+  "Cutie, every thought of you makes me smile.",
+  "Sweetheart, you are my sunshine on cloudy days.",
+  "Baby, I love the way you care.",
+  "Cutie, you are my favorite person.",
+  "Sweetheart, life is sweeter with you.",
+  "Baby, your presence feels like home.",
+  "Cutie, you make my heart race.",
+  "Sweetheart, you are my forever wish.",
+  "Baby, I treasure every memory with you.",
+  "Cutie, you are my little miracle.",
+  "Sweetheart, you make my world beautiful.",
+  "Baby, your happiness matters to me.",
+  "Cutie, you are my brightest star.",
+  "Sweetheart, I never get tired of loving you.",
+  "Baby, you complete my story.",
+  "Cutie, your eyes hold endless magic.",
+  "Sweetheart, you are my sweetest addiction.",
+  "Baby, I feel lucky to have you.",
+  "Cutie, you make my heart bloom.",
+  "Sweetheart, your kindness inspires me.",
+  "Baby, you are my dream come true.",
+  "Cutie, I love every little thing about you.",
+  "Sweetheart, you make me believe in forever.",
+  "Baby, your love gives me strength.",
+  "Cutie, you are my favorite hello.",
+  "Sweetheart, you are my peaceful escape.",
+  "Baby, every day with you is special.",
+  "Cutie, you make my world sparkle.",
+  "Sweetheart, your love feels like sunshine.",
+  "Baby, I cherish your beautiful soul.",
+  "Cutie, you make my heart smile.",
+  "Sweetheart, I am grateful for you.",
+  "Baby, you are my constant happiness.",
+  "Cutie, your presence is pure comfort.",
+  "Sweetheart, you make life worth celebrating."
+  ];
+
+  const shayari = buildShayari(620);
+  const quotes = [];
+  const pointer = { x: innerWidth / 2, y: innerHeight / 2, active: false };
+  let rainColumns = [];
+  let lastFrame = performance.now();
+  let deviceScale = Math.min(devicePixelRatio || 1, 2);
+
+  function buildShayari(target) {
+    const set = new Set(handmade);
+    for (const start of starts) {
+      for (const middle of middles) {
+        for (const end of ends) {
+          set.add(`${start} ${middle} ${end}`);
+          if (set.size >= target) return Array.from(set);
+        }
+      }
+    }
+    return Array.from(set);
+  }
+
+  function random(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function choose(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function resize() {
+    deviceScale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(innerWidth * deviceScale);
+    canvas.height = Math.floor(innerHeight * deviceScale);
+    canvas.style.width = `${innerWidth}px`;
+    canvas.style.height = `${innerHeight}px`;
+    ctx.setTransform(deviceScale, 0, 0, deviceScale, 0, 0);
+
+    const fontSize = innerWidth < 650 ? 14 : 17;
+    const count = Math.ceil(innerWidth / fontSize);
+    rainColumns = Array.from({ length: count }, (_, i) => ({
+      x: i * fontSize,
+      y: random(-innerHeight, 0),
+      speed: random(1.5, 5.4),
+      fontSize,
+      chars: "01アイウエオカキクケコサシスセソタチツテトナニヌネノ"
+    }));
+  }
+
+  function createQuotes() {
+    field.replaceChildren();
+    quotes.length = 0;
+    const amount = Math.min(shayari.length, innerWidth < 700 ? 115 : 190);
+
+    for (let i = 0; i < amount; i += 1) {
+      const el = document.createElement("article");
+      el.className = "quote";
+      el.textContent = shayari[i];
+      field.appendChild(el);
+
+      const item = {
+        el,
+        text: shayari[i],
+        x: random(-60, innerWidth + 60),
+        y: random(-innerHeight, innerHeight),
+        vx: random(-0.045, 0.045),
+        vy: random(0.18, 0.82),
+        phase: random(0, Math.PI * 2),
+        depth: random(0.7, 1.45),
+        typed: false,
+        visibleText: shayari[i]
+      };
+
+      el.addEventListener("click", (event) => {
+        event.stopPropagation();
+        showPopup(item.text);
+      });
+      quotes.push(item);
+    }
+  }
+
+  function typeInto(item) {
+    if (item.typed) return;
+    item.typed = true;
+    const full = item.text;
+    let index = 0;
+    const timer = setInterval(() => {
+      item.el.textContent = `${full.slice(0, index)}${index < full.length ? "_" : ""}`;
+      index += 2;
+      if (index > full.length + 1) {
+        item.el.textContent = full;
+        clearInterval(timer);
+      }
+    }, 18);
+  }
+
+  function showPopup(text) {
+    popup.textContent = text;
+    popup.classList.add("visible");
+  }
+
+  function hidePopup() {
+    popup.classList.remove("visible");
+  }
+
+  function drawRain() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  function updateQuotes(now, delta) {
+    let closest = null;
+    let closestDistance = Infinity;
+
+    for (const item of quotes) {
+      item.y += item.vy * delta * 0.055;
+      item.x += Math.sin(now * 0.00025 + item.phase) * item.depth * 0.28 + item.vx * delta * 0.04;
+
+      if (item.y > innerHeight + 90) {
+        item.y = random(-220, -40);
+        item.x = random(-40, innerWidth - 120);
+        item.text = choose(shayari);
+        item.el.textContent = item.text;
+        item.typed = false;
+      }
+      if (item.x < -360) item.x = innerWidth + 30;
+      if (item.x > innerWidth + 90) item.x = -280;
+
+      const dx = pointer.x - item.x;
+      const dy = pointer.y - item.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = item;
+      }
+
+      const radius = innerWidth < 650 ? 145 : 205;
+      const strength = Math.max(0, 1 - distance / radius);
+      const scale = 0.72 + item.depth * 0.14 + strength * 2.35;
+      const opacity = 0.12 + item.depth * 0.08 + strength * 0.82;
+      const xOffset = strength * 12;
+
+      item.el.style.setProperty("--tx", `${item.x + xOffset}px`);
+      item.el.style.setProperty("--ty", `${item.y}px`);
+      item.el.style.setProperty("--scale", scale.toFixed(3));
+      item.el.style.transform = `translate(${item.x + xOffset}px, ${item.y}px) scale(${scale})`;
+      item.el.style.opacity = opacity.toFixed(3);
+      item.el.classList.toggle("hot", strength > 0.42);
+
+      if (strength > 0.58) typeInto(item);
+    }
+
+  }
+
+  function animate(now) {
+    const delta = Math.min(48, now - lastFrame);
+    lastFrame = now;
+    drawRain();
+    updateQuotes(now, delta);
+    requestAnimationFrame(animate);
+  }
+
+  function movePointer(event) {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.active = true;
+    document.documentElement.style.setProperty("--mx", `${event.clientX}px`);
+    document.documentElement.style.setProperty("--my", `${event.clientY}px`);
+  }
+
+  function randomGlitch() {
+    const item = choose(quotes);
+    if (!item) return;
+    item.el.classList.add("glitch");
+    setTimeout(() => item.el.classList.remove("glitch"), 280);
+  }
+
+  async function toggleAudio() {
+    audio.volume = 0.28;
+    if (audio.paused) {
+      try {
+        await audio.play();
+        audioToggle.textContent = "||";
+        audioHint.textContent = "Ambient cyber audio is playing.";
+      } catch (error) {
+        audioHint.textContent = "Add ambient-cyber.mp3 beside this file, then click again.";
+      }
+    } else {
+      audio.pause();
+      audioToggle.textContent = "♪";
+      audioHint.innerHTML = "Place <strong>ambient-cyber.mp3</strong> beside this HTML, then click the note button.";
+    }
+  }
+
+  addEventListener("mousemove", movePointer, { passive: true });
+  addEventListener("touchmove", (event) => {
+    const touch = event.touches[0];
+    if (touch) movePointer(touch);
+  }, { passive: true });
+  addEventListener("mouseleave", () => {
+    pointer.active = false;
+  });
+  document.addEventListener("click", hidePopup);
+  addEventListener("resize", () => {
+    resize();
+    createQuotes();
+  });
+
+  audioToggle.addEventListener("click", toggleAudio);
+  document.addEventListener("click", () => {
+    if (audio.paused) {
+      audio.volume = 0.22;
+      audio.play().then(() => {
+        audioToggle.textContent = "||";
+        audioHint.textContent = "Ambient cyber audio is playing.";
+      }).catch(() => {});
+    }
+  }, { once: true });
+
+  resize();
+  createQuotes();
+  setInterval(randomGlitch, 220);
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
